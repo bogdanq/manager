@@ -18,25 +18,24 @@ export function usePinLock(uid: string | undefined) {
   const [ready, setReady] = useState(false)
 
   const syncFromStorage = useCallback(() => {
-    if (!uid) {
-      setMode('unlock')
-      setReady(true)
-      return
-    }
+    try {
+      if (!uid) {
+        setMode('unlock')
+        return
+      }
 
-    if (!hasStoredPin(uid)) {
-      setSetupDraft('')
+      if (!hasStoredPin(uid)) {
+        setSetupDraft('')
+        setMode('setup')
+        return
+      }
+
+      setMode(isSessionUnlocked(uid) ? 'open' : 'unlock')
+    } catch {
       setMode('setup')
+    } finally {
       setReady(true)
-      return
     }
-
-    if (isSessionUnlocked(uid)) {
-      setMode('open')
-    } else {
-      setMode('unlock')
-    }
-    setReady(true)
   }, [uid])
 
   useEffect(() => {
@@ -90,22 +89,29 @@ export function usePinLock(uid: string | undefined) {
     setMode('confirm')
   }
 
-  function submitConfirmPin(pin: string): string | null {
+  async function submitConfirmPin(pin: string): Promise<string | null> {
     if (!uid) return 'Нет пользователя'
     if (pin !== setupDraft) {
       setSetupDraft('')
       setMode('setup')
       return 'Коды не совпали. Придумайте заново'
     }
-    savePin(uid, pin)
-    setSetupDraft('')
-    setMode('open')
-    return null
+    try {
+      await savePin(uid, pin)
+      setSetupDraft('')
+      setMode('open')
+      return null
+    } catch (err) {
+      setSetupDraft('')
+      setMode('setup')
+      return err instanceof Error ? err.message : 'Не удалось сохранить код'
+    }
   }
 
-  function submitUnlockPin(pin: string): string | null {
+  async function submitUnlockPin(pin: string): Promise<string | null> {
     if (!uid) return 'Нет пользователя'
-    if (!verifyPin(uid, pin)) {
+    const ok = await verifyPin(uid, pin)
+    if (!ok) {
       return 'Неверный код'
     }
     markSessionUnlocked(uid)

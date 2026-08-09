@@ -43,6 +43,7 @@ export function VaultPage() {
   const [lockSignal, setLockSignal] = useState(0)
   const [actionError, setActionError] = useState<string | null>(null)
   const [pinError, setPinError] = useState<string | null>(null)
+  const [pinBusy, setPinBusy] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<PasswordEntry | null>(null)
   const [deleting, setDeleting] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
@@ -55,6 +56,7 @@ export function VaultPage() {
     setShowHistory(false)
     setPendingDelete(null)
     setPinError(null)
+    setPinBusy(false)
     setLockSignal((value) => value + 1)
   }, [locked])
 
@@ -87,20 +89,21 @@ export function VaultPage() {
     await logout()
   }
 
-  function handlePinSubmit(pin: string) {
+  async function handlePinSubmit(pin: string) {
     setPinError(null)
     if (mode === 'setup') {
       submitSetupPin(pin)
       return
     }
-    if (mode === 'confirm') {
-      const message = submitConfirmPin(pin)
-      if (message) setPinError(message)
-      return
-    }
-    if (mode === 'unlock') {
-      const message = submitUnlockPin(pin)
-      if (message) setPinError(message)
+    if (mode === 'confirm' || mode === 'unlock') {
+      setPinBusy(true)
+      try {
+        const message =
+          mode === 'confirm' ? await submitConfirmPin(pin) : await submitUnlockPin(pin)
+        if (message) setPinError(message)
+      } finally {
+        setPinBusy(false)
+      }
     }
   }
 
@@ -117,8 +120,11 @@ export function VaultPage() {
       <PinPad
         mode={mode}
         error={pinError}
+        busy={pinBusy}
         onClearError={() => setPinError(null)}
-        onSubmit={handlePinSubmit}
+        onSubmit={(pin) => {
+          void handlePinSubmit(pin)
+        }}
       />
     )
   }

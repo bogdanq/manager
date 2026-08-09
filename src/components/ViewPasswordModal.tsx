@@ -46,6 +46,8 @@ export function ViewPasswordModal({
     event.preventDefault()
     setError(null)
     setBusy(true)
+    // Дать UI отрисовать «Проверяем…» до тяжёлого PBKDF2
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
     try {
       const value = await decryptSecret(
         {

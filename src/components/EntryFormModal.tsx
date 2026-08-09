@@ -50,6 +50,7 @@ export function EntryFormModal(props: Props) {
     }
 
     setSubmitting(true)
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
     try {
       if (props.mode === 'create') {
         await props.onSave({

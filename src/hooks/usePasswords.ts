@@ -40,10 +40,13 @@ export function usePasswords(uid: string | undefined) {
     }
 
     setLoading(true)
+    setError(null)
+    let settled = false
     const entriesRef = ref(db, `users/${uid}/entries`)
     const unsubscribe = onValue(
       entriesRef,
       (snapshot) => {
+        settled = true
         const value = snapshot.val() as Record<string, RawEntry> | null
         const list = value
           ? Object.entries(value).map(([id, entry]) => normalizeEntry(id, entry))
@@ -53,12 +56,23 @@ export function usePasswords(uid: string | undefined) {
         setLoading(false)
       },
       (err) => {
+        settled = true
         setError(err.message)
         setLoading(false)
       },
     )
 
-    return unsubscribe
+    const timeout = window.setTimeout(() => {
+      if (!settled) {
+        setError('Не удалось загрузить сейф. Проверьте сеть и обновите страницу.')
+        setLoading(false)
+      }
+    }, 12000)
+
+    return () => {
+      unsubscribe()
+      window.clearTimeout(timeout)
+    }
   }, [uid])
 
   async function createEntry(input: PasswordEntryInput) {

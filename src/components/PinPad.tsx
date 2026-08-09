@@ -5,6 +5,7 @@ import type { PinGateMode } from '../hooks/usePinLock'
 type Props = {
   mode: Exclude<PinGateMode, 'open'>
   error: string | null
+  busy?: boolean
   onSubmit: (pin: string) => void
   onClearError: () => void
 }
@@ -26,14 +27,14 @@ const titles: Record<Exclude<PinGateMode, 'open'>, { title: string; subtitle: st
   },
 }
 
-export function PinPad({ mode, error, onSubmit, onClearError }: Props) {
+export function PinPad({ mode, error, busy = false, onSubmit, onClearError }: Props) {
   const [pin, setPin] = useState('')
   const [shake, setShake] = useState(false)
   const copy = titles[mode]
 
   useEffect(() => {
-    setPin('')
-  }, [mode])
+    if (!busy) setPin('')
+  }, [mode, busy])
 
   useEffect(() => {
     if (!error) return
@@ -44,7 +45,7 @@ export function PinPad({ mode, error, onSubmit, onClearError }: Props) {
   }, [error])
 
   function pushDigit(digit: string) {
-    if (pin.length >= PIN_LENGTH) return
+    if (busy || pin.length >= PIN_LENGTH) return
     onClearError()
     const next = pin + digit
     setPin(next)
@@ -54,6 +55,7 @@ export function PinPad({ mode, error, onSubmit, onClearError }: Props) {
   }
 
   function removeDigit() {
+    if (busy) return
     onClearError()
     setPin((value) => value.slice(0, -1))
   }
@@ -95,7 +97,7 @@ export function PinPad({ mode, error, onSubmit, onClearError }: Props) {
             key={index}
             className={[
               'h-3.5 w-3.5 rounded-full border-2 transition',
-              index < pin.length
+              index < pin.length || busy
                 ? 'border-teal bg-teal'
                 : 'border-ink/20 bg-transparent',
             ].join(' ')}
@@ -103,7 +105,9 @@ export function PinPad({ mode, error, onSubmit, onClearError }: Props) {
         ))}
       </div>
 
-      <p className="mb-8 min-h-5 text-sm text-danger">{error ?? ''}</p>
+      <p className="mb-8 min-h-5 text-sm text-danger">
+        {busy ? 'Проверяем код…' : (error ?? '')}
+      </p>
 
       <div className="grid w-full max-w-[280px] grid-cols-3 gap-3">
         {KEYS.map((key, index) => {
@@ -117,7 +121,8 @@ export function PinPad({ mode, error, onSubmit, onClearError }: Props) {
                 key="del"
                 type="button"
                 onClick={removeDigit}
-                className="flex h-[72px] items-center justify-center rounded-full text-ink/70 transition active:bg-fog"
+                disabled={busy}
+                className="flex h-[72px] items-center justify-center rounded-full text-ink/70 transition active:bg-fog disabled:opacity-40"
                 aria-label="Удалить"
               >
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -143,7 +148,8 @@ export function PinPad({ mode, error, onSubmit, onClearError }: Props) {
               key={key}
               type="button"
               onClick={() => pushDigit(key)}
-              className="flex h-[72px] items-center justify-center rounded-full bg-white/80 text-2xl font-semibold text-ink shadow-sm shadow-ink/5 transition active:scale-95 active:bg-fog"
+              disabled={busy}
+              className="flex h-[72px] items-center justify-center rounded-full bg-white/80 text-2xl font-semibold text-ink shadow-sm shadow-ink/5 transition active:scale-95 active:bg-fog disabled:opacity-40"
             >
               {key}
             </button>

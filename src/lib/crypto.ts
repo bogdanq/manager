@@ -1,5 +1,5 @@
 import { gcm } from '@noble/ciphers/aes.js'
-import { pbkdf2 } from '@noble/hashes/pbkdf2.js'
+import { pbkdf2Async } from '@noble/hashes/pbkdf2.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { utf8ToBytes } from '@noble/hashes/utils.js'
 
@@ -30,10 +30,11 @@ function randomBytes(length: number): Uint8Array {
   return bytes
 }
 
-function deriveKey(passphrase: string, salt: Uint8Array): Uint8Array {
-  return pbkdf2(sha256, utf8ToBytes(passphrase), salt, {
+async function deriveKey(passphrase: string, salt: Uint8Array): Promise<Uint8Array> {
+  return pbkdf2Async(sha256, utf8ToBytes(passphrase), salt, {
     c: PBKDF2_ITERATIONS,
     dkLen: 32,
+    asyncTick: 16,
   })
 }
 
@@ -49,7 +50,7 @@ export async function encryptSecret(
 ): Promise<EncryptedPayload> {
   const salt = randomBytes(16)
   const iv = randomBytes(12)
-  const key = deriveKey(passphrase, salt)
+  const key = await deriveKey(passphrase, salt)
   const cipher = gcm(key, iv)
   const ciphertext = cipher.encrypt(utf8ToBytes(secret))
 
@@ -67,7 +68,7 @@ export async function decryptSecret(
   try {
     const salt = fromBase64(payload.salt)
     const iv = fromBase64(payload.iv)
-    const key = deriveKey(passphrase, salt)
+    const key = await deriveKey(passphrase, salt)
     const cipher = gcm(key, iv)
     const plaintext = cipher.decrypt(fromBase64(payload.ciphertext))
     return textDecoder.decode(plaintext)

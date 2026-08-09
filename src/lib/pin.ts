@@ -1,4 +1,4 @@
-import { pbkdf2 } from '@noble/hashes/pbkdf2.js'
+import { pbkdf2Async } from '@noble/hashes/pbkdf2.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 
@@ -35,12 +35,29 @@ function fromBase64(value: string): Uint8Array {
   return bytes
 }
 
-function hashPin(pin: string, salt: Uint8Array): string {
-  const derived = pbkdf2(sha256, utf8ToBytes(pin), salt, {
+async function hashPin(pin: string, salt: Uint8Array): Promise<string> {
+  const derived = await pbkdf2Async(sha256, utf8ToBytes(pin), salt, {
     c: ITERATIONS,
     dkLen: 32,
+    asyncTick: 16,
   })
   return bytesToHex(derived)
+}
+
+function readStorage(getter: () => string | null): string | null {
+  try {
+    return getter()
+  } catch {
+    return null
+  }
+}
+
+function writeStorage(setter: () => void) {
+  try {
+    setter()
+  } catch {
+    // Safari private mode / blocked storage
+  }
 }
 
 export function isValidPin(pin: string): boolean {
@@ -48,22 +65,22 @@ export function isValidPin(pin: string): boolean {
 }
 
 export function hasStoredPin(uid: string): boolean {
-  return Boolean(localStorage.getItem(pinKey(uid)))
+  return Boolean(readStorage(() => localStorage.getItem(pinKey(uid))))
 }
 
 export function isSessionUnlocked(uid: string): boolean {
-  return sessionStorage.getItem(sessionKey(uid)) === '1'
+  return readStorage(() => sessionStorage.getItem(sessionKey(uid))) === '1'
 }
 
 export function markSessionUnlocked(uid: string) {
-  sessionStorage.setItem(sessionKey(uid), '1')
+  writeStorage(() => sessionStorage.setItem(sessionKey(uid), '1'))
 }
 
 export function clearSessionUnlock(uid: string) {
-  sessionStorage.removeItem(sessionKey(uid))
+  writeStorage(() => sessionStorage.removeItem(sessionKey(uid)))
 }
 
-export function savePin(uid: string, pin: string) {
+export async function savePin(uid: string, pin: string) {
   if (!isValidPin(pin)) {
     throw new Error('PIN должен состоять из 6 цифр')
   }
@@ -71,19 +88,22 @@ export function savePin(uid: string, pin: string) {
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const payload: StoredPin = {
     salt: toBase64(salt),
-    hash: hashPin(pin, salt),
+    hash: await hashPin(pin, salt),
   }
-  localStorage.setItem(pinKey(uid), JSON.stringify(payload))
+  writeStorage(() => localStorage.setItem(pinKey(uid), JSON.stringify(payload)))
+  if (!hasStoredPin(uid)) {
+    throw new Error('Не удалось сохранить код на этом устройстве')
+  }
   markSessionUnlocked(uid)
 }
 
-export function verifyPin(uid: string, pin: string): boolean {
-  const raw = localStorage.getItem(pinKey(uid))
+export async function verifyPin(uid: string, pin: string): Promise<boolean> {
+  const raw = readStorage(() => localStorage.getItem(pinKey(uid)))
   if (!raw || !isValidPin(pin)) return false
 
   try {
     const stored = JSON.parse(raw) as StoredPin
-    const hash = hashPin(pin, fromBase64(stored.salt))
+    const hash = await hashPin(pin, fromBase64(stored.salt))
     return hash === stored.hash
   } catch {
     return false
@@ -91,7 +111,7 @@ export function verifyPin(uid: string, pin: string): boolean {
 }
 
 export function clearPin(uid: string) {
-  localStorage.removeItem(pinKey(uid))
+  writeStorage(() => localStorage.removeItem(pinKey(uid)))
   clearSessionUnlock(uid)
 }
 

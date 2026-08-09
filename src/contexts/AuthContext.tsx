@@ -30,11 +30,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let settled = false
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      settled = true
       setUser(nextUser)
       setLoading(false)
     })
-    return unsubscribe
+
+    // iOS Safari иногда не отдаёт callback IndexedDB — не держим спиннер вечно
+    const timeout = window.setTimeout(() => {
+      if (!settled) setLoading(false)
+    }, 8000)
+
+    return () => {
+      unsubscribe()
+      window.clearTimeout(timeout)
+    }
   }, [])
 
   const value = useMemo<AuthContextValue>(

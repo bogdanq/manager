@@ -3,6 +3,7 @@ import { copyText } from '../lib/clipboard'
 import { decryptSecret } from '../lib/crypto'
 import { checkPasswordBreach } from '../lib/hibp'
 import type { PasswordEntry } from '../types'
+import { ConfirmDialog } from './ConfirmDialog'
 import { Button, FieldLabel, ModalShell, TextInput } from './ui'
 
 type Props = {
@@ -30,6 +31,7 @@ export function ViewPasswordModal({
   const [copied, setCopied] = useState(false)
   const [breach, setBreach] = useState<string | null>(null)
   const [checkingBreach, setCheckingBreach] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     setSecret(null)
@@ -37,6 +39,7 @@ export function ViewPasswordModal({
     setRevealed(false)
     setBreach(null)
     setError(null)
+    setConfirmDelete(false)
   }, [lockSignal, entry.id])
 
   async function handleUnlock(event: FormEvent) {
@@ -89,7 +92,6 @@ export function ViewPasswordModal({
   }
 
   async function handleDelete() {
-    if (!window.confirm(`Удалить «${entry.serviceName}»?`)) return
     setBusy(true)
     try {
       await onDelete(entry.id)
@@ -97,10 +99,12 @@ export function ViewPasswordModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить')
       setBusy(false)
+      setConfirmDelete(false)
     }
   }
 
   return (
+    <>
     <ModalShell title={entry.serviceName} onClose={onClose}>
       <div className="mb-4 flex flex-wrap gap-2">
         {entry.category ? (
@@ -204,12 +208,30 @@ export function ViewPasswordModal({
           type="button"
           variant="danger"
           className="w-full"
-          onClick={() => void handleDelete()}
+          onClick={() => setConfirmDelete(true)}
           disabled={busy}
         >
           Удалить запись
         </Button>
       </div>
     </ModalShell>
+
+    {confirmDelete && (
+      <ConfirmDialog
+        danger
+        title="Удалить запись?"
+        description={
+          <>
+            «{entry.serviceName}» будет удалена безвозвратно.
+          </>
+        }
+        confirmLabel="Удалить"
+        cancelLabel="Отмена"
+        busy={busy}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => void handleDelete()}
+      />
+    )}
+    </>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CopyHistoryPanel } from '../components/CopyHistoryPanel'
 import { EntryFormModal } from '../components/EntryFormModal'
 import { PasswordList } from '../components/PasswordList'
@@ -42,6 +43,8 @@ export function VaultPage() {
   const [lockSignal, setLockSignal] = useState(0)
   const [actionError, setActionError] = useState<string | null>(null)
   const [pinError, setPinError] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<PasswordEntry | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -50,6 +53,7 @@ export function VaultPage() {
     setEditing(null)
     setShowAdd(false)
     setShowHistory(false)
+    setPendingDelete(null)
     setPinError(null)
     setLockSignal((value) => value + 1)
   }, [locked])
@@ -212,6 +216,8 @@ export function VaultPage() {
           onToggleFavorite={(entry) => {
             void toggleFavorite(entry.id, !entry.favorite)
           }}
+          onEdit={setEditing}
+          onDelete={setPendingDelete}
         />
       )}
 
@@ -263,6 +269,29 @@ export function VaultPage() {
           items={copyHistory}
           onClear={clearHistory}
           onClose={() => setShowHistory(false)}
+        />
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          danger
+          title="Удалить запись?"
+          description={
+            <>«{pendingDelete.serviceName}» будет удалена безвозвратно.</>
+          }
+          confirmLabel="Удалить"
+          cancelLabel="Отмена"
+          busy={deleting}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            setDeleting(true)
+            void deleteEntry(pendingDelete.id)
+              .then(() => setPendingDelete(null))
+              .catch((err) => {
+                setActionError(err instanceof Error ? err.message : 'Не удалось удалить')
+              })
+              .finally(() => setDeleting(false))
+          }}
         />
       )}
     </div>

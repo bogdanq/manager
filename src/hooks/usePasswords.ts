@@ -78,7 +78,6 @@ export function usePasswords(uid: string | undefined) {
 
   async function createEntry(input: PasswordEntryInput) {
     if (!uid) throw new Error('Нет авторизации')
-    if (!input.login.trim()) throw new Error('Укажите логин')
 
     const encrypted = await encryptSecret(input.password, input.passphrase)
     const now = Date.now()
@@ -101,7 +100,6 @@ export function usePasswords(uid: string | undefined) {
 
   async function updateEntry(id: string, input: PasswordEntryUpdate) {
     if (!uid) throw new Error('Нет авторизации')
-    if (!input.login.trim()) throw new Error('Укажите логин')
 
     const patch: Partial<RawEntry> = {
       serviceName: input.serviceName.trim(),

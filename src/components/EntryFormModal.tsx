@@ -124,7 +124,6 @@ export function EntryFormModal(props: Props) {
         <div>
           <FieldLabel>Логин</FieldLabel>
           <TextInput
-            required
             noAutofill
             name="vault-login"
             value={login}

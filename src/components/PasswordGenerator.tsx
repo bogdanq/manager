@@ -34,7 +34,7 @@ export function PasswordGenerator({ onUse }: Props) {
         </p>
         <button
           type="button"
-          className="text-xs font-semibold text-teal hover:text-teal-deep"
+          className="rounded-lg px-2 py-1 text-xs font-semibold text-ink/70 transition hover:bg-mist hover:text-ink"
           onClick={() => regenerate()}
         >
           Обновить

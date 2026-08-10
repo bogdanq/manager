@@ -1,18 +1,10 @@
-export const CATEGORIES = [
-  'Личное',
-  'Работа',
-  'Финансы',
-  'Соцсети',
-  'Другое',
-] as const
-
-export type Category = (typeof CATEGORIES)[number] | ''
-
 export type SortMode = 'date-desc' | 'date-asc' | 'name-asc' | 'name-desc'
 
 export type PasswordEntry = {
   id: string
   serviceName: string
+  /** Логин / email — хранится открыто */
+  login: string
   note: string
   hint: string
   ciphertext: string
@@ -26,6 +18,7 @@ export type PasswordEntry = {
 
 export type PasswordEntryInput = {
   serviceName: string
+  login: string
   password: string
   note: string
   hint: string
@@ -36,6 +29,7 @@ export type PasswordEntryInput = {
 
 export type PasswordEntryUpdate = {
   serviceName: string
+  login: string
   note: string
   hint: string
   favorite: boolean

@@ -8,31 +8,38 @@ import {
   verifyPin,
 } from '../lib/pin'
 
-const IDLE_MS = 2 * 60 * 1000
+const IDLE_MS = 10 * 1000
 
 export type PinGateMode = 'setup' | 'confirm' | 'unlock' | 'open'
 
 export function usePinLock(uid: string | undefined) {
-  const [mode, setMode] = useState<PinGateMode>('unlock')
+  const [mode, setMode] = useState<PinGateMode>('open')
   const [setupDraft, setSetupDraft] = useState('')
   const [ready, setReady] = useState(false)
+  const [lockTick, setLockTick] = useState(0)
+  const [pinEnabled, setPinEnabled] = useState(false)
 
   const syncFromStorage = useCallback(() => {
     try {
       if (!uid) {
-        setMode('unlock')
+        setPinEnabled(false)
+        setMode('open')
         return
       }
 
-      if (!hasStoredPin(uid)) {
+      const enabled = hasStoredPin(uid)
+      setPinEnabled(enabled)
+
+      if (!enabled) {
         setSetupDraft('')
-        setMode('setup')
+        setMode('open')
         return
       }
 
       setMode(isSessionUnlocked(uid) ? 'open' : 'unlock')
     } catch {
-      setMode('setup')
+      setPinEnabled(false)
+      setMode('open')
     } finally {
       setReady(true)
     }
@@ -45,7 +52,10 @@ export function usePinLock(uid: string | undefined) {
   const lock = useCallback(() => {
     if (!uid) return
     clearSessionUnlock(uid)
-    setMode('unlock')
+    setLockTick((value) => value + 1)
+    if (hasStoredPin(uid)) {
+      setMode('unlock')
+    }
   }, [uid])
 
   useEffect(() => {
@@ -58,14 +68,6 @@ export function usePinLock(uid: string | undefined) {
       timer = window.setTimeout(lock, IDLE_MS)
     }
 
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        lock()
-      } else {
-        bump()
-      }
-    }
-
     const events: Array<keyof WindowEventMap> = [
       'pointerdown',
       'keydown',
@@ -74,15 +76,23 @@ export function usePinLock(uid: string | undefined) {
     ]
 
     events.forEach((event) => window.addEventListener(event, bump, { passive: true }))
-    document.addEventListener('visibilitychange', onVisibility)
     bump()
 
     return () => {
       if (timer) window.clearTimeout(timer)
       events.forEach((event) => window.removeEventListener(event, bump))
-      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [uid, mode, lock])
+
+  function startPinSetup() {
+    setSetupDraft('')
+    setMode('setup')
+  }
+
+  function skipPinSetup() {
+    setSetupDraft('')
+    setMode('open')
+  }
 
   function submitSetupPin(pin: string) {
     setSetupDraft(pin)
@@ -99,6 +109,7 @@ export function usePinLock(uid: string | undefined) {
     try {
       await savePin(uid, pin)
       setSetupDraft('')
+      setPinEnabled(true)
       setMode('open')
       return null
     } catch (err) {
@@ -123,7 +134,11 @@ export function usePinLock(uid: string | undefined) {
     ready,
     mode,
     locked: mode !== 'open',
+    lockTick,
+    pinEnabled,
     lock,
+    startPinSetup,
+    skipPinSetup,
     submitSetupPin,
     submitConfirmPin,
     submitUnlockPin,

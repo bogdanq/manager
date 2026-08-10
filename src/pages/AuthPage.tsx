@@ -81,7 +81,9 @@ export function AuthPage() {
             }}
             className={[
               'rounded-xl px-3 py-2 text-sm font-semibold transition',
-              mode === 'login' ? 'bg-white text-ink shadow-sm' : 'text-ink/50 hover:text-ink',
+              mode === 'login'
+                ? 'bg-white text-ink shadow-sm'
+                : 'text-ink/50 hover:bg-mist hover:text-ink',
             ].join(' ')}
           >
             Вход
@@ -94,7 +96,9 @@ export function AuthPage() {
             }}
             className={[
               'rounded-xl px-3 py-2 text-sm font-semibold transition',
-              mode === 'register' ? 'bg-white text-ink shadow-sm' : 'text-ink/50 hover:text-ink',
+              mode === 'register'
+                ? 'bg-white text-ink shadow-sm'
+                : 'text-ink/50 hover:bg-mist hover:text-ink',
             ].join(' ')}
           >
             Регистрация

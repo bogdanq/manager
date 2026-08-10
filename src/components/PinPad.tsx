@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PIN_LENGTH } from '../lib/pin'
 import type { PinGateMode } from '../hooks/usePinLock'
 
@@ -8,6 +8,7 @@ type Props = {
   busy?: boolean
   onSubmit: (pin: string) => void
   onClearError: () => void
+  onSkip?: () => void
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const
@@ -15,7 +16,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as co
 const titles: Record<Exclude<PinGateMode, 'open'>, { title: string; subtitle: string }> = {
   setup: {
     title: 'Придумайте код',
-    subtitle: 'Быстрый код из 6 цифр для входа в сейф',
+    subtitle: 'Необязательно: 6 цифр для быстрого входа в сейф',
   },
   confirm: {
     title: 'Повторите код',
@@ -27,10 +28,20 @@ const titles: Record<Exclude<PinGateMode, 'open'>, { title: string; subtitle: st
   },
 }
 
-export function PinPad({ mode, error, busy = false, onSubmit, onClearError }: Props) {
+export function PinPad({
+  mode,
+  error,
+  busy = false,
+  onSubmit,
+  onClearError,
+  onSkip,
+}: Props) {
   const [pin, setPin] = useState('')
   const [shake, setShake] = useState(false)
   const copy = titles[mode]
+
+  const pinRef = useRef(pin)
+  pinRef.current = pin
 
   useEffect(() => {
     if (!busy) setPin('')
@@ -45,9 +56,10 @@ export function PinPad({ mode, error, busy = false, onSubmit, onClearError }: Pr
   }, [error])
 
   function pushDigit(digit: string) {
-    if (busy || pin.length >= PIN_LENGTH) return
+    if (busy || pinRef.current.length >= PIN_LENGTH) return
     onClearError()
-    const next = pin + digit
+    const next = pinRef.current + digit
+    pinRef.current = next
     setPin(next)
     if (next.length === PIN_LENGTH) {
       window.setTimeout(() => onSubmit(next), 80)
@@ -57,8 +69,37 @@ export function PinPad({ mode, error, busy = false, onSubmit, onClearError }: Pr
   function removeDigit() {
     if (busy) return
     onClearError()
-    setPin((value) => value.slice(0, -1))
+    setPin((value) => {
+      const next = value.slice(0, -1)
+      pinRef.current = next
+      return next
+    })
   }
+
+  const keyHandlerRef = useRef({ busy, pushDigit, removeDigit })
+  keyHandlerRef.current = { busy, pushDigit, removeDigit }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const handlers = keyHandlerRef.current
+      if (handlers.busy) return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+
+      if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault()
+        handlers.pushDigit(event.key)
+        return
+      }
+
+      if (event.key === 'Backspace' || event.key === 'Delete') {
+        event.preventDefault()
+        handlers.removeDigit()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-sm flex-col items-center justify-center px-6 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
@@ -122,7 +163,7 @@ export function PinPad({ mode, error, busy = false, onSubmit, onClearError }: Pr
                 type="button"
                 onClick={removeDigit}
                 disabled={busy}
-                className="flex h-[72px] items-center justify-center rounded-full text-ink/70 transition active:bg-fog disabled:opacity-40"
+                className="flex h-[72px] items-center justify-center rounded-full text-ink/70 transition hover:bg-mist hover:text-ink disabled:opacity-40"
                 aria-label="Удалить"
               >
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -149,13 +190,24 @@ export function PinPad({ mode, error, busy = false, onSubmit, onClearError }: Pr
               type="button"
               onClick={() => pushDigit(key)}
               disabled={busy}
-              className="flex h-[72px] items-center justify-center rounded-full bg-white/80 text-2xl font-semibold text-ink shadow-sm shadow-ink/5 transition active:scale-95 active:bg-fog disabled:opacity-40"
+              className="flex h-[72px] items-center justify-center rounded-full bg-white/80 text-2xl font-semibold text-ink/70 shadow-sm shadow-ink/5 transition hover:bg-mist hover:text-ink disabled:opacity-40"
             >
               {key}
             </button>
           )
         })}
       </div>
+
+      {mode === 'setup' && onSkip ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onSkip}
+          className="mt-8 rounded-xl px-3 py-2 text-sm font-medium text-ink/50 transition hover:bg-mist hover:text-ink disabled:opacity-40"
+        >
+          Пропустить
+        </button>
+      ) : null}
     </div>
   )
 }

@@ -17,16 +17,13 @@ export function filterAndSortEntries(
     if (!q) return true
     return (
       entry.serviceName.toLowerCase().includes(q) ||
+      entry.login.toLowerCase().includes(q) ||
       entry.note.toLowerCase().includes(q) ||
       (entry.category || '').toLowerCase().includes(q)
     )
   })
 
   list = [...list].sort((a, b) => {
-    if (Boolean(a.favorite) !== Boolean(b.favorite)) {
-      return a.favorite ? -1 : 1
-    }
-
     switch (options.sort) {
       case 'name-asc':
         return a.serviceName.localeCompare(b.serviceName, 'ru')

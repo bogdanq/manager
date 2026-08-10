@@ -15,6 +15,7 @@ function normalizeEntry(id: string, entry: RawEntry): PasswordEntry {
   return {
     id,
     serviceName: entry.serviceName ?? '',
+    login: entry.login ?? '',
     note: entry.note ?? '',
     hint: entry.hint ?? '',
     ciphertext: entry.ciphertext,
@@ -77,6 +78,7 @@ export function usePasswords(uid: string | undefined) {
 
   async function createEntry(input: PasswordEntryInput) {
     if (!uid) throw new Error('Нет авторизации')
+    if (!input.login.trim()) throw new Error('Укажите логин')
 
     const encrypted = await encryptSecret(input.password, input.passphrase)
     const now = Date.now()
@@ -84,6 +86,7 @@ export function usePasswords(uid: string | undefined) {
 
     await set(newRef, {
       serviceName: input.serviceName.trim(),
+      login: input.login.trim(),
       note: input.note.trim(),
       hint: input.hint.trim(),
       ciphertext: encrypted.ciphertext,
@@ -98,9 +101,11 @@ export function usePasswords(uid: string | undefined) {
 
   async function updateEntry(id: string, input: PasswordEntryUpdate) {
     if (!uid) throw new Error('Нет авторизации')
+    if (!input.login.trim()) throw new Error('Укажите логин')
 
     const patch: Partial<RawEntry> = {
       serviceName: input.serviceName.trim(),
+      login: input.login.trim(),
       note: input.note.trim(),
       hint: input.hint.trim(),
       favorite: input.favorite,
@@ -143,6 +148,7 @@ export function usePasswords(uid: string | undefined) {
         const now = Date.now()
         await set(newRef, {
           serviceName: entry.serviceName.trim(),
+          login: entry.login?.trim() ?? '',
           note: entry.note?.trim() ?? '',
           hint: entry.hint?.trim() ?? '',
           ciphertext: entry.ciphertext,

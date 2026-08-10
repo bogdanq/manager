@@ -8,6 +8,7 @@ import { VaultToolbar } from '../components/VaultToolbar'
 import { ViewPasswordModal } from '../components/ViewPasswordModal'
 import { Button } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
+import { useCategories } from '../hooks/useCategories'
 import { useCopyHistory } from '../hooks/useCopyHistory'
 import { usePasswords } from '../hooks/usePasswords'
 import { usePinLock } from '../hooks/usePinLock'
@@ -29,8 +30,24 @@ export function VaultPage() {
     importBackup,
   } = usePasswords(user?.uid)
   const { items: copyHistory, recordCopy, clearHistory } = useCopyHistory(user?.uid)
-  const { ready, mode, locked, lock, submitSetupPin, submitConfirmPin, submitUnlockPin } =
-    usePinLock(user?.uid)
+  const entryCategories = useMemo(
+    () => entries.map((entry) => entry.category || '').filter(Boolean),
+    [entries],
+  )
+  const { categories, canAdd, addCategory } = useCategories(user?.uid, entryCategories)
+  const {
+    ready,
+    mode,
+    locked,
+    lockTick,
+    pinEnabled,
+    lock,
+    startPinSetup,
+    skipPinSetup,
+    submitSetupPin,
+    submitConfirmPin,
+    submitUnlockPin,
+  } = usePinLock(user?.uid)
 
   const [showAdd, setShowAdd] = useState(false)
   const [selected, setSelected] = useState<PasswordEntry | null>(null)
@@ -49,7 +66,7 @@ export function VaultPage() {
   const importRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (!locked) return
+    if (lockTick === 0 && !locked) return
     setSelected(null)
     setEditing(null)
     setShowAdd(false)
@@ -58,7 +75,7 @@ export function VaultPage() {
     setPinError(null)
     setPinBusy(false)
     setLockSignal((value) => value + 1)
-  }, [locked])
+  }, [locked, lockTick])
 
   const visibleEntries = useMemo(
     () =>
@@ -122,6 +139,7 @@ export function VaultPage() {
         error={pinError}
         busy={pinBusy}
         onClearError={() => setPinError(null)}
+        onSkip={mode === 'setup' ? skipPinSetup : undefined}
         onSubmit={(pin) => {
           void handlePinSubmit(pin)
         }}
@@ -140,14 +158,25 @@ export function VaultPage() {
           <p className="mt-1 truncate text-sm text-ink/50">{user?.email}</p>
         </div>
         <div className="flex shrink-0 items-center rounded-2xl border border-fog/80 bg-white/70 p-1 shadow-sm shadow-ink/5">
-          <button
-            type="button"
-            onClick={lock}
-            title="Заблокировать сейф"
-            className="rounded-xl px-3 py-2 text-sm font-medium text-ink/70 transition hover:bg-mist hover:text-ink"
-          >
-            Блок
-          </button>
+          {!pinEnabled ? (
+            <button
+              type="button"
+              onClick={startPinSetup}
+              title="Установить PIN-код"
+              className="rounded-xl px-3 py-2 text-sm font-medium text-ink/70 transition hover:bg-mist hover:text-ink"
+            >
+              PIN
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={lock}
+              title="Заблокировать сейф"
+              className="rounded-xl px-3 py-2 text-sm font-medium text-ink/70 transition hover:bg-mist hover:text-ink"
+            >
+              Блок
+            </button>
+          )}
           <div className="mx-0.5 h-5 w-px bg-fog" aria-hidden />
           <button
             type="button"
@@ -192,6 +221,7 @@ export function VaultPage() {
         onQueryChange={setQuery}
         category={category}
         onCategoryChange={setCategory}
+        categories={categories}
         sort={sort}
         onSortChange={setSort}
         favoritesOnly={favoritesOnly}
@@ -242,6 +272,9 @@ export function VaultPage() {
       {showAdd && (
         <EntryFormModal
           mode="create"
+          categories={categories}
+          canAddCategory={canAdd}
+          onAddCategory={addCategory}
           onClose={() => setShowAdd(false)}
           onSave={createEntry}
         />
@@ -251,6 +284,9 @@ export function VaultPage() {
         <EntryFormModal
           mode="edit"
           entry={editing}
+          categories={categories}
+          canAddCategory={canAdd}
+          onAddCategory={addCategory}
           onClose={() => setEditing(null)}
           onSave={(input) => updateEntry(editing.id, input)}
         />

@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react'
+import { MAX_CATEGORIES } from '../lib/categories'
 import type { PasswordEntry, PasswordEntryInput, PasswordEntryUpdate } from '../types'
-import { CATEGORIES } from '../types'
 import { PasswordGenerator } from './PasswordGenerator'
 import { StrengthMeter } from './StrengthMeter'
 import { Button, FieldLabel, ModalShell, Select, TextArea, TextInput } from './ui'
 
 type CreateProps = {
   mode: 'create'
+  categories: string[]
+  canAddCategory: boolean
+  onAddCategory: (name: string) => string | null
   onClose: () => void
   onSave: (input: PasswordEntryInput) => Promise<void>
 }
@@ -14,6 +17,9 @@ type CreateProps = {
 type EditProps = {
   mode: 'edit'
   entry: PasswordEntry
+  categories: string[]
+  canAddCategory: boolean
+  onAddCategory: (name: string) => string | null
   onClose: () => void
   onSave: (input: PasswordEntryUpdate) => Promise<void>
 }
@@ -23,6 +29,7 @@ type Props = CreateProps | EditProps
 export function EntryFormModal(props: Props) {
   const isEdit = props.mode === 'edit'
   const [serviceName, setServiceName] = useState(isEdit ? props.entry.serviceName : '')
+  const [login, setLogin] = useState(isEdit ? props.entry.login : '')
   const [password, setPassword] = useState('')
   const [note, setNote] = useState(isEdit ? props.entry.note : '')
   const [hint, setHint] = useState(isEdit ? props.entry.hint : '')
@@ -31,8 +38,24 @@ export function EntryFormModal(props: Props) {
   const [favorite, setFavorite] = useState(isEdit ? Boolean(props.entry.favorite) : false)
   const [changePassword, setChangePassword] = useState(false)
   const [showGenerator, setShowGenerator] = useState(!isEdit)
+  const [showNewCategory, setShowNewCategory] = useState(false)
+  const [newCategory, setNewCategory] = useState('')
+  const [categoryError, setCategoryError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  function handleAddCategory() {
+    setCategoryError(null)
+    const message = props.onAddCategory(newCategory)
+    if (message) {
+      setCategoryError(message)
+      return
+    }
+    const name = newCategory.trim().replace(/\s+/g, ' ')
+    setCategory(name)
+    setNewCategory('')
+    setShowNewCategory(false)
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -55,6 +78,7 @@ export function EntryFormModal(props: Props) {
       if (props.mode === 'create') {
         await props.onSave({
           serviceName,
+          login,
           password,
           note,
           hint,
@@ -65,6 +89,7 @@ export function EntryFormModal(props: Props) {
       } else {
         await props.onSave({
           serviceName,
+          login,
           note,
           hint,
           favorite,
@@ -97,15 +122,69 @@ export function EntryFormModal(props: Props) {
         </div>
 
         <div>
-          <FieldLabel>Категория</FieldLabel>
+          <FieldLabel>Логин</FieldLabel>
+          <TextInput
+            required
+            noAutofill
+            name="vault-login"
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
+            placeholder="email или имя пользователя"
+          />
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <FieldLabel>Категория</FieldLabel>
+            {props.canAddCategory ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="px-2.5 py-1 text-xs"
+                onClick={() => {
+                  setShowNewCategory((value) => !value)
+                  setCategoryError(null)
+                }}
+              >
+                {showNewCategory ? 'Скрыть' : '+ Своя категория'}
+              </Button>
+            ) : (
+              <span className="text-xs text-ink/40">макс. {MAX_CATEGORIES}</span>
+            )}
+          </div>
           <Select value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">Без категории</option>
-            {CATEGORIES.map((item) => (
+            {props.categories.map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>
             ))}
           </Select>
+
+          {showNewCategory ? (
+            <div className="mt-2 space-y-2 rounded-xl border border-fog bg-white/70 p-2.5">
+              <div className="flex gap-2">
+                <TextInput
+                  noAutofill
+                  name="vault-new-category"
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  placeholder="Название категории"
+                  className="flex-1"
+                />
+                <Button type="button" variant="secondary" onClick={handleAddCategory}>
+                  Добавить
+                </Button>
+              </div>
+              {categoryError ? (
+                <p className="text-xs text-danger">{categoryError}</p>
+              ) : (
+                <p className="text-xs text-ink/45">
+                  {props.categories.length}/{MAX_CATEGORIES} категорий
+                </p>
+              )}
+            </div>
+          ) : null}
         </div>
 
         <label className="flex items-center gap-2 text-sm text-ink/70">
@@ -137,7 +216,7 @@ export function EntryFormModal(props: Props) {
                 <FieldLabel>Пароль</FieldLabel>
                 <button
                   type="button"
-                  className="text-xs font-semibold text-teal"
+                  className="rounded-lg px-2 py-1 text-xs font-semibold text-ink/70 transition hover:bg-mist hover:text-ink"
                   onClick={() => setShowGenerator((v) => !v)}
                 >
                   {showGenerator ? 'Скрыть генератор' : 'Генератор'}
@@ -146,7 +225,7 @@ export function EntryFormModal(props: Props) {
               <TextInput
                 required={!isEdit || changePassword}
                 noAutofill
-                type="password"
+                type="text"
                 name="vault-secret"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -169,7 +248,7 @@ export function EntryFormModal(props: Props) {
             name="vault-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Логин, URL или любая заметка (хранится открыто)"
+            placeholder="URL, доп. сведения… (хранится открыто)"
           />
         </div>
 
@@ -184,7 +263,7 @@ export function EntryFormModal(props: Props) {
                 <TextInput
                   required
                   noAutofill
-                  type="password"
+                  type="text"
                   name="vault-passphrase"
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}

@@ -137,7 +137,8 @@ function PasswordRow({
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.pointerType === 'mouse' && event.button !== 0) return
+    // На мыши swipe ломает click — жесты только для touch/pen
+    if (event.pointerType === 'mouse') return
 
     pointerIdRef.current = event.pointerId
     startXRef.current = event.clientX
@@ -208,7 +209,7 @@ function PasswordRow({
         <div className="absolute inset-y-0 right-0 flex w-[148px]">
           <button
             type="button"
-            className="flex w-[74px] flex-col items-center justify-center gap-1 bg-teal text-xs font-semibold text-white active:bg-teal-deep"
+            className="flex w-[74px] flex-col items-center justify-center gap-1 bg-teal text-xs font-semibold text-white transition hover:bg-mist hover:text-ink"
             onClick={() => {
               onOpenChange(false)
               onEdit(entry)
@@ -219,7 +220,7 @@ function PasswordRow({
           </button>
           <button
             type="button"
-            className="flex w-[74px] flex-col items-center justify-center gap-1 bg-danger text-xs font-semibold text-white active:bg-red-700"
+            className="flex w-[74px] flex-col items-center justify-center gap-1 bg-danger text-xs font-semibold text-white transition hover:bg-mist hover:text-ink"
             onClick={() => {
               onOpenChange(false)
               onDelete(entry)
@@ -239,40 +240,59 @@ function PasswordRow({
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
         >
-          <div className="flex items-stretch bg-white">
+          <div className="relative bg-white">
             <button
               type="button"
               onClick={handleTitleClick}
-              className="flex min-w-0 flex-1 items-center gap-3 bg-white px-4 py-3.5 text-left touch-pan-y"
+              className="min-w-0 w-full bg-white px-4 py-3.5 pr-14 text-left touch-pan-y"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal/10 text-sm font-bold text-teal-deep">
-                {initial}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  <span className="truncate text-[15px] font-semibold text-ink">
-                    {entry.serviceName}
-                  </span>
-                  {entry.category ? (
-                    <span className="shrink-0 rounded-md bg-fog px-1.5 py-0.5 text-[10px] font-medium text-ink/50">
-                      {entry.category}
-                    </span>
-                  ) : null}
+              <span className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal/10 text-sm font-bold text-teal-deep">
+                  {initial}
                 </span>
-                {entry.note.trim() ? (
-                  <span className="mt-0.5 block truncate text-xs text-ink/50">{entry.note}</span>
-                ) : null}
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-[15px] font-semibold text-ink">
+                      {entry.serviceName}
+                    </span>
+                    {entry.category ? (
+                      <span className="shrink-0 rounded-md bg-fog px-1.5 py-0.5 text-[10px] font-medium text-ink/50">
+                        {entry.category}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-1 flex items-center gap-1.5 text-xs text-ink/55">
+                    <UserGlyph />
+                    <span className="truncate">
+                      {entry.login.trim() || 'Логин не указан'}
+                    </span>
+                  </span>
+                </span>
               </span>
+
+              {entry.note.trim() ? (
+                <span className="mt-3 block rounded-xl border border-fog/80 bg-mist/70 px-3 py-2">
+                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/35">
+                    Заметка
+                  </span>
+                  <span className="line-clamp-3 whitespace-pre-wrap text-[13px] leading-snug text-ink/70">
+                    {entry.note.trim()}
+                  </span>
+                </span>
+              ) : null}
             </button>
 
             <button
               type="button"
               onClick={handleFavorite}
-              className="bg-white px-3 text-lg text-amber-500 transition hover:bg-mist"
+              className={[
+                'absolute right-2.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-xl text-ink/25 transition hover:bg-mist hover:text-ink',
+                entry.favorite ? 'text-amber-500' : '',
+              ].join(' ')}
               aria-label={entry.favorite ? 'Убрать из избранного' : 'В избранное'}
               title={entry.favorite ? 'Убрать из избранного' : 'В избранное'}
             >
-              {entry.favorite ? '★' : '☆'}
+              <StarIcon filled={Boolean(entry.favorite)} />
             </button>
           </div>
 
@@ -285,6 +305,44 @@ function PasswordRow({
         </div>
       </div>
     </li>
+  )
+}
+
+function StarIcon({ filled }: { filled: boolean }) {
+  if (filled) {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
+        <path
+          d="m12 3.6 2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 15.84l-4.8 2.52.92-5.34-3.88-3.78 5.36-.78L12 3.6Z"
+          fill="currentColor"
+        />
+      </svg>
+    )
+  }
+
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="m12 3.6 2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 15.84l-4.8 2.52.92-5.34-3.88-3.78 5.36-.78L12 3.6Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function UserGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 opacity-70">
+      <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
+      <path
+        d="M5 18.5c1.8-3 4.2-4.5 7-4.5s5.2 1.5 7 4.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
   )
 }
 

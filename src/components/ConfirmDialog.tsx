@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useEscapeKey } from '../hooks/useEscapeKey'
 import { Button } from './ui'
 
 type Props = {
@@ -22,6 +23,8 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
+  useEscapeKey(onCancel, { enabled: !busy, capture: true })
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4 animate-fade-in"
@@ -33,7 +36,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby={description ? 'confirm-desc' : undefined}
-        className="w-full rounded-t-3xl border border-white/70 bg-mist p-5 shadow-2xl shadow-ink/20 sm:max-w-sm sm:rounded-3xl sm:p-6 animate-slide-up"
+        className="w-full rounded-t-3xl border border-white/70 bg-mist p-5 shadow-2xl shadow-ink/20 sm:max-w-sm sm:rounded-3xl sm:p-6 animate-sheet-up"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-4 flex items-start gap-3">

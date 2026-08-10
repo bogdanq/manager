@@ -6,6 +6,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from 'react'
+import { useEscapeKey } from '../hooks/useEscapeKey'
 
 export function FieldLabel({ children }: { children: ReactNode }) {
   return (
@@ -82,20 +83,20 @@ export function Button({
 }: ButtonProps) {
   const variants = {
     primary:
-      'bg-teal text-white shadow-sm shadow-teal/25 hover:bg-teal-deep disabled:bg-teal/50',
+      'bg-teal text-white shadow-sm shadow-teal/25 hover:bg-mist hover:text-ink disabled:bg-teal/50 disabled:text-white/70',
     secondary:
-      'bg-white text-ink border border-fog hover:bg-mist disabled:opacity-50',
-    ghost: 'bg-transparent text-ink/70 hover:bg-white/70 hover:text-ink',
+      'bg-white text-ink/70 border border-fog hover:bg-mist hover:text-ink disabled:opacity-50',
+    ghost: 'bg-transparent text-ink/70 hover:bg-mist hover:text-ink',
     danger:
-      'bg-danger-soft text-danger hover:bg-red-100 disabled:opacity-50',
+      'bg-danger-soft text-danger hover:bg-mist hover:text-ink disabled:opacity-50',
   }
 
   return (
     <button
       {...props}
       className={[
-        'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.98]',
-        'disabled:cursor-not-allowed disabled:active:scale-100',
+        'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition',
+        'disabled:cursor-not-allowed',
         variants[variant],
         className,
       ].join(' ')}
@@ -146,6 +147,8 @@ export function ModalShell({
   onClose: () => void
   children: ReactNode
 }) {
+  useEscapeKey(onClose)
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/35 p-0 backdrop-blur-[2px] sm:items-center sm:p-4 animate-fade-in"
@@ -156,7 +159,7 @@ export function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-white/60 bg-mist p-5 shadow-2xl shadow-ink/20 sm:max-w-md sm:rounded-3xl sm:p-6 animate-slide-up"
+        className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-white/60 bg-mist p-5 shadow-2xl shadow-ink/20 sm:max-w-md sm:rounded-3xl sm:p-6 animate-sheet-up"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-5 flex items-start justify-between gap-3">
@@ -164,7 +167,7 @@ export function ModalShell({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-2 py-1 text-ink/45 transition hover:bg-white hover:text-ink"
+            className="rounded-lg px-2 py-1 text-ink/45 transition hover:bg-mist hover:text-ink"
             aria-label="Закрыть"
           >
             ✕
